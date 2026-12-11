@@ -1,0 +1,10 @@
+.env
+*.env
+token.json
+venv/
+__pycache__/
+*.py[cod]
+*.log
+*.csv
+*.sqlite*
+*.db
