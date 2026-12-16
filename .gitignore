@@ -1,11 +1,13 @@
+# Secrets
 .env
 *.env
 token.json
+*.pem
+# Python
 venv/
 __pycache__/
 *.py[cod]
-*.log
-*.csv
+# Local databases and cron logs
 *.sqlite*
 *.db
-reports/
+*.log

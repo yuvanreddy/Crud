@@ -1,0 +1,58 @@
+# ================================================================
+# Trading bots -- crontab for ubuntu@Lightsail (all times IST)
+# Install:  crontab -l > ~/crontab_backup.txt   (backup first)
+#           crontab ~/crontab.txt
+# ================================================================
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+SHELL=/bin/bash
+
+N=/home/ubuntu/Nifty
+S=/home/ubuntu/Sensex
+C=/home/ubuntu/Crud
+
+# ---------------- MORNING (Mon-Fri) ----------------
+# 08:50  Kite login -> Nifty/token.json (Sensex and Crud link to it)
+50 8 * * 1-5  cd $N && $N/venv/bin/python kite_session.py      >> $N/cron_login.log 2>&1
+# 08:55  Pre-market report
+55 8 * * 1-5  cd $N && $N/venv/bin/python morning_report.py    >> $N/cron_morning.log 2>&1
+
+# 09:00 / 09:01  Start the volume watchers
+0 9 * * 1-5   cd $N && $N/venv/bin/python -u volume_watcher.py >> $N/cron_watcher.log 2>&1
+1 9 * * 1-5   cd $S && $S/venv/bin/python -u volume_watcher.py >> $S/cron_watcher.log 2>&1
+
+# 10:01 / 10:02  Trend checks
+1 10 * * 1-5  cd $N && $N/venv/bin/python trend_check.py       >> $N/cron_trend.log 2>&1
+2 10 * * 1-5  cd $S && $S/venv/bin/python trend_check.py       >> $S/cron_trend.log 2>&1
+
+# ---------------- AFTER THE CLOSE (Mon-Fri) ----------------
+# 16:00 / 16:01  Stop the watchers
+0 16 * * 1-5  pkill -f "$N/volume_watcher.py"
+1 16 * * 1-5  pkill -f "$S/volume_watcher.py"
+
+# 16:02 / 16:04  Fill in trade results (each folder updates only its own log)
+2 16 * * 1-5  cd $N && $N/venv/bin/python update_trades.py     >> $N/cron_update.log 2>&1
+4 16 * * 1-5  cd $S && $S/venv/bin/python update_trades.py     >> $S/cron_update.log 2>&1
+
+# 17:00  The one daily market report (needs the new daily_report.py)
+0 17 * * 1-5  cd $N && $N/venv/bin/python daily_report.py --this-folder-only >> $N/cron_daily.log 2>&1
+
+# 17:03 / 17:04  Log how the trend signals ended
+3 17 * * 1-5  cd $N && $N/venv/bin/python trend_check.py --close >> $N/cron_trend.log 2>&1
+4 17 * * 1-5  cd $S && $S/venv/bin/python trend_check.py --close >> $S/cron_trend.log 2>&1
+
+# Friday 17:10 / 17:12  Weekly reports
+10 17 * * 5   cd $N && $N/venv/bin/python weekly_report.py     >> $N/cron_weekly.log 2>&1
+12 17 * * 5   cd $S && $S/venv/bin/python weekly_report.py     >> $S/cron_weekly.log 2>&1
+
+# ---------------- CRUDE (MCX evening, Mon-Fri) ----------------
+# 17:15  Start crude watcher (after the 17:00 report has finished)
+15 17 * * 1-5 cd $C && $N/venv/bin/python -u volume_watcher.py >> $C/cron_watcher.log 2>&1
+# 22:30  Stop crude watcher  (MCX runs to ~23:55 in winter; change to "50 23" to cover it)
+30 22 * * 1-5 pkill -f "$C/volume_watcher.py"
+# 23:35  Crude trade results
+35 23 * * 1-5 cd $C && $N/venv/bin/python update_trades.py     >> $C/cron_update.log 2>&1
+# Friday 23:45  Crude weekly report (check it shows CRUDEOIL rows, not NIFTY)
+45 23 * * 5   cd $C && $N/venv/bin/python weekly_report.py     >> $C/cron_weekly.log 2>&1
+
+# ---------------- NIGHTLY BACKUP TO GITHUB ----------------
+55 23 * * 1-5 /home/ubuntu/sync_bots.sh >> /home/ubuntu/cron_git_sync.log 2>&1
